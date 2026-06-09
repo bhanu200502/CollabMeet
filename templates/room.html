@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ room.room_name }} - CollabMeet</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #1a1a2e;
+            color: white;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Bar */
+        .topbar {
+            background: #16213e;
+            padding: 0 20px;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #0f3460;
+            flex-shrink: 0;
+        }
+
+        .topbar-left h2 { font-size: 16px; color: #4da6ff; }
+        .topbar-left p  { font-size: 12px; color: #888; }
+
+        .room-code-badge {
+            background: #0f3460;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-family: monospace;
+            letter-spacing: 2px;
+            color: #4da6ff;
+        }
+
+        /* Main Layout */
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Video Area */
+        .video-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            padding: 8px 18px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            background: #2a2a3e;
+            color: #aaa;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: #0052cc;
+            color: white;
+        }
+
+        /* Tab Panels */
+        .tab-panel { display: none; flex: 1; overflow: hidden; }
+        .tab-panel.active { display: flex; flex-direction: column; flex: 1; }
+
+        /* Video Grid */
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 12px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .video-box {
+            background: #16213e;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 16/9;
+            border: 2px solid #0f3460;
+        }
+
+        .video-box video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .video-label {
+            position: absolute;
+            bottom: 8px;
+            left: 10px;
+            background: rgba(0,0,0,0.6);
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .video-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: #555;
+        }
+
+        .avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #0052cc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        /* Whiteboard */
+        #whiteboard-panel {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #whiteboard-panel.active { display: flex; }
+
+        .wb-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #16213e;
+            padding: 10px 16px;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+
+        .wb-toolbar label { font-size: 13px; color: #aaa; }
+
+        .wb-toolbar input[type="color"] {
+            width: 36px;
+            height: 28px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: none;
+        }
+
+        .wb-toolbar input[type="range"] {
+            width: 80px;
+            accent-color: #0052cc;
+        }
+
+        .wb-btn {
+            padding: 6px 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            background: #0052cc;
+            color: white;
+        }
+
+        .wb-btn.erase { background: #555; }
+        .wb-btn.clear { background: #cc3300; }
+
+        #wb-canvas {
+            flex: 1;
+            background: white;
+            border-radius: 10px;
+            cursor: crosshair;
+            display: block;
+            width: 100%;
+        }
+
+        /* Toolbar */
+        .toolbar {
+            background: #16213e;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            border-top: 1px solid #0f3460;
+            flex-shrink: 0;
+        }
+
+        .tool-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #2a2a3e;
+            color: white;
+            transition: background 0.2s;
+        }
+
+        .tool-btn:hover  { background: #3a3a5e; }
+        .tool-btn.off    { background: #cc0000; }
+        .tool-btn.leave  { background: #cc0000; width: auto; padding: 0 20px; border-radius: 24px; font-size: 14px; }
+
+        /* Sidebar */
+        .sidebar {
+            width: 300px;
+            background: #16213e;
+            border-left: 1px solid #0f3460;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .sidebar-tabs {
+            display: flex;
+            border-bottom: 1px solid #0f3460;
+        }
+
+        .sidebar-tab {
+            flex: 1;
+            padding: 14px 0;
+            text-align: center;
+            cursor: pointer;
+            font-size: 13px;
+            color: #888;
+            border: none;
+            background: none;
+        }
+
+        .sidebar-tab.active {
+            color: #4da6ff;
+            border-bottom: 2px solid #4da6ff;
+        }
+
+        .sidebar-panel { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+        .sidebar-panel.active { display: flex; }
+
+        /* Chat */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .chat-msg { font-size: 13px; }
+        .chat-msg .sender { color: #4da6ff; font-weight: 500; margin-bottom: 2px; }
+        .chat-msg .text   { color: #ccc; }
+        .chat-msg .time   { color: #555; font-size: 11px; }
+
+        .chat-input-row {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+            border-top: 1px solid #0f3460;
+            flex-shrink: 0;
+        }
+
+        .chat-input {
+            flex: 1;
+            background: #2a2a3e;
+            border: 1px solid #0f3460;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .chat-send {
+            background: #0052cc;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        /* Participants */
+        .participant-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .participant-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #0f3460;
+        }
+
+        .p-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #0052cc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .p-name  { font-size: 14px; }
+        .p-badge {
+            margin-left: auto;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #0f3460;
+            color: #4da6ff;
+        }
+
+        /* Files */
+        .files-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .file-item {
+            background: #2a2a3e;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .file-item a { color: #4da6ff; text-decoration: none; flex: 1; }
+
+        .upload-form {
+            padding: 12px;
+            border-top: 1px solid #0f3460;
+            flex-shrink: 0;
+        }
+
+        .upload-form input[type="file"] {
+            width: 100%;
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+
+        .upload-btn {
+            width: 100%;
+            padding: 8px;
+            background: #0052cc;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            background: #0052cc;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+            z-index: 999;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+    <div class="topbar-left">
+        <h2>{{ room.room_name }}</h2>
+        <p>{{ participants.count }} participant(s)</p>
+    </div>
+    <div class="room-code-badge">{{ room.room_code }}</div>
+</div>
+
+<!-- Notification -->
+<div class="notification" id="notification"></div>
+
+<!-- Main -->
+<div class="main">
+
+    <!-- Video Area -->
+    <div class="video-area">
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('video')">🎥 Video</button>
+            <button class="tab-btn" onclick="switchTab('whiteboard')">✏️ Whiteboard</button>
+        </div>
+
+        <!-- Video Panel -->
+        <div class="tab-panel active" id="video-panel">
+            <div class="video-grid" id="video-grid">
+                <!-- Local Video -->
+                <div class="video-box" id="local-box">
+                    <video id="local-video" autoplay muted playsinline></video>
+                    <div class="video-label">{{ request.user.username }} (You)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Whiteboard Panel -->
+        <div id="whiteboard-panel">
+            <div class="wb-toolbar">
+                <label>Color</label>
+                <input type="color" id="wb-color" value="#ffffff">
+                <label>Size</label>
+                <input type="range" id="wb-size" min="2" max="30" value="4">
+                <button class="wb-btn erase" onclick="setEraser()">Eraser</button>
+                <button class="wb-btn clear" onclick="clearBoard()">Clear</button>
+            </div>
+            <canvas id="wb-canvas"></canvas>
+        </div>
+
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-tabs">
+            <button class="sidebar-tab active" onclick="switchSidebar('chat')">💬 Chat</button>
+            <button class="sidebar-tab" onclick="switchSidebar('people')">👥 People</button>
+            <button class="sidebar-tab" onclick="switchSidebar('files')">📁 Files</button>
+        </div>
+
+        <!-- Chat Panel -->
+        <div class="sidebar-panel active" id="chat-panel">
+            <div class="chat-messages" id="chat-messages">
+                {% for msg in chat_messages %}
+                <div class="chat-msg">
+                    <div class="sender">{{ msg.user.username }}</div>
+                    <div class="text">{{ msg.message }}</div>
+                    <div class="time">{{ msg.timestamp|date:"H:i" }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="chat-input-row">
+                <input type="text" class="chat-input" id="chat-input" placeholder="Type a message...">
+                <button class="chat-send" onclick="sendChat()">➤</button>
+            </div>
+        </div>
+
+        <!-- People Panel -->
+        <div class="sidebar-panel" id="people-panel">
+            <div class="participant-list" id="participant-list">
+                {% for p in participants %}
+                <div class="participant-item">
+                    <div class="p-avatar">{{ p.user.username|first|upper }}</div>
+                    <span class="p-name">{{ p.user.username }}</span>
+                    {% if p.user == room.host %}
+                    <span class="p-badge">Host</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Files Panel -->
+        <div class="sidebar-panel" id="files-panel">
+            <div class="files-panel" id="files-list">
+                {% for f in shared_files %}
+                <div class="file-item">
+                    📄 <a href="{{ f.file.url }}" target="_blank">{{ f.file_name }}</a>
+                </div>
+                {% empty %}
+                <p style="color:#555; font-size:13px; text-align:center; margin-top:20px;">No files yet</p>
+                {% endfor %}
+            </div>
+            <div class="upload-form">
+                <form method="POST" action="{% url 'upload_file' room.room_code %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="file" name="file">
+                    <button type="submit" class="upload-btn">Upload File</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar">
+    <button class="tool-btn" id="mic-btn"    onclick="toggleMic()"    title="Mute">🎙️</button>
+    <button class="tool-btn" id="cam-btn"    onclick="toggleCam()"    title="Camera">📷</button>
+    <button class="tool-btn"                 onclick="shareScreen()"  title="Share Screen">🖥️</button>
+    <a href="{% url 'leave_room' room.room_code %}" class="tool-btn leave">Leave</a>
+</div>
+
+<script>
+    // ── Config ─────────────────────────────────────────────
+    const ROOM_CODE   = "{{ room.room_code }}";
+    const USERNAME    = "{{ request.user.username }}";
+    const USER_ID     = {{ request.user.id }};
+    const IS_HOST     = {{ is_host|yesno:"true,false" }};
+
+    // ── WebSocket ──────────────────────────────────────────
+    const ws = new WebSocket(`ws://${window.location.host}/ws/room/${ROOM_CODE}/`);
+
+    // ── WebRTC ─────────────────────────────────────────────
+    const peers = {};
+    let localStream = null;
+    let micOn = true;
+    let camOn = true;
+
+    const iceConfig = {
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+        ]
+    };
+
+    // ── Start Local Video ──────────────────────────────────
+    async function startMedia() {
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            document.getElementById('local-video').srcObject = localStream;
+        } catch (e) {
+            showNotification('Camera/mic not available');
+            console.warn('Media error:', e);
+        }
+    }
+
+    // ── Create Peer Connection ─────────────────────────────
+    function createPeer(username, initiator) {
+        const pc = new RTCPeerConnection(iceConfig);
+
+        // Add local tracks
+        if (localStream) {
+            localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+        }
+
+        // When we get remote stream
+        pc.ontrack = (event) => {
+            addRemoteVideo(username, event.streams[0]);
+        };
+
+        // Send ICE candidates
+        pc.onicecandidate = (event) => {
+            if (event.candidate) {
+                ws.send(JSON.stringify({
+                    type:      'ice_candidate',
+                    candidate: event.candidate,
+                }));
+            }
+        };
+
+        peers[username] = pc;
+
+        if (initiator) {
+            pc.createOffer()
+              .then(offer => pc.setLocalDescription(offer))
+              .then(() => {
+                  ws.send(JSON.stringify({ type: 'offer', offer: pc.localDescription }));
+              });
+        }
+
+        return pc;
+    }
+
+    // ── Add Remote Video Box ───────────────────────────────
+    function addRemoteVideo(username, stream) {
+        if (document.getElementById(`video-${username}`)) return;
+
+        const box = document.createElement('div');
+        box.className = 'video-box';
+        box.id = `video-${username}`;
+
+        const video = document.createElement('video');
+        video.autoplay = true;
+        video.playsinline = true;
+        video.srcObject = stream;
+
+        const label = document.createElement('div');
+        label.className = 'video-label';
+        label.textContent = username;
+
+        box.appendChild(video);
+        box.appendChild(label);
+        document.getElementById('video-grid').appendChild(box);
+    }
+
+    // ── Remove Remote Video Box ────────────────────────────
+    function removeRemoteVideo(username) {
+        const box = document.getElementById(`video-${username}`);
+        if (box) box.remove();
+    }
+
+    // ── WebSocket Messages ─────────────────────────────────
+    ws.onmessage = async (event) => {
+        const data = JSON.parse(event.data);
+
+        if (data.type === 'user_join' && data.username !== USERNAME) {
+            showNotification(`${data.username} joined`);
+            addParticipantToList(data.username);
+            // Initiate WebRTC offer to new user
+            createPeer(data.username, true);
+        }
+
+        else if (data.type === 'user_leave') {
+            showNotification(`${data.username} left`);
+            removeRemoteVideo(data.username);
+            removeParticipantFromList(data.username);
+            if (peers[data.username]) {
+                peers[data.username].close();
+                delete peers[data.username];
+            }
+        }
+
+        else if (data.type === 'chat_message') {
+    if (data.username !== USERNAME) {
+        appendChatMessage(data.username, data.message);
+    }
+}
+
+        else if (data.type === 'offer' && data.sender !== USERNAME) {
+            const pc = createPeer(data.sender, false);
+            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            ws.send(JSON.stringify({ type: 'answer', answer: pc.localDescription }));
+        }
+
+        else if (data.type === 'answer' && data.sender !== USERNAME) {
+            if (peers[data.sender]) {
+                await peers[data.sender].setRemoteDescription(new RTCSessionDescription(data.answer));
+            }
+        }
+
+        else if (data.type === 'ice_candidate' && data.sender !== USERNAME) {
+            if (peers[data.sender] && data.candidate) {
+                await peers[data.sender].addIceCandidate(new RTCIceCandidate(data.candidate));
+            }
+        }
+
+        else if (data.type === 'draw') {
+            drawOnCanvas(data.x0, data.y0, data.x1, data.y1, data.color, data.size, false);
+        }
+
+        else if (data.type === 'clear_board') {
+            const canvas = document.getElementById('wb-canvas');
+            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+        }
+    };
+
+    // ── Controls ───────────────────────────────────────────
+    function toggleMic() {
+        if (!localStream) return;
+        micOn = !micOn;
+        localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+        document.getElementById('mic-btn').classList.toggle('off', !micOn);
+        document.getElementById('mic-btn').textContent = micOn ? '🎙️' : '🔇';
+    }
+
+    function toggleCam() {
+        if (!localStream) return;
+        camOn = !camOn;
+        localStream.getVideoTracks().forEach(t => t.enabled = camOn);
+        document.getElementById('cam-btn').classList.toggle('off', !camOn);
+        document.getElementById('cam-btn').textContent = camOn ? '📷' : '📷';
+
+        const localVideo = document.getElementById('local-video');
+        if (!camOn) {
+            localVideo.style.display = 'none';
+        } else {
+            localVideo.style.display = 'block';
+        }
+    }
+
+    async function shareScreen() {
+        try {
+            const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+            const screenTrack  = screenStream.getVideoTracks()[0];
+
+            // Replace video track in all peer connections
+            Object.values(peers).forEach(pc => {
+                const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+                if (sender) sender.replaceTrack(screenTrack);
+            });
+
+            // Show screen on local video
+            document.getElementById('local-video').srcObject = screenStream;
+
+            // When user stops sharing
+            screenTrack.onended = () => {
+                Object.values(peers).forEach(pc => {
+                    const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+                    if (sender && localStream) {
+                        sender.replaceTrack(localStream.getVideoTracks()[0]);
+                    }
+                });
+                document.getElementById('local-video').srcObject = localStream;
+            };
+
+            showNotification('Screen sharing started');
+        } catch (e) {
+            showNotification('Screen sharing cancelled');
+        }
+    }
+
+    // ── Chat ───────────────────────────────────────────────
+   function sendChat() {
+    const input = document.getElementById('chat-input');
+    const msg   = input.value.trim();
+    if (!msg) return;
+
+    ws.send(JSON.stringify({ type: 'chat_message', message: msg }));
+    appendChatMessage(USERNAME, msg);
+    input.value = '';
+}
+
+    document.getElementById('chat-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') sendChat();
+    });
+
+    function appendChatMessage(username, message) {
+        const box  = document.getElementById('chat-messages');
+        const div  = document.createElement('div');
+        div.className = 'chat-msg';
+        const now  = new Date();
+        const time = `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+        div.innerHTML = `
+            <div class="sender">${username}</div>
+            <div class="text">${message}</div>
+            <div class="time">${time}</div>`;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    // ── Participants ───────────────────────────────────────
+    function addParticipantToList(username) {
+        const list = document.getElementById('participant-list');
+        if (document.getElementById(`p-${username}`)) return;
+        const div = document.createElement('div');
+        div.className = 'participant-item';
+        div.id = `p-${username}`;
+        div.innerHTML = `
+            <div class="p-avatar">${username[0].toUpperCase()}</div>
+            <span class="p-name">${username}</span>`;
+        list.appendChild(div);
+    }
+
+    function removeParticipantFromList(username) {
+        const el = document.getElementById(`p-${username}`);
+        if (el) el.remove();
+    }
+
+    // ── Whiteboard ─────────────────────────────────────────
+    const canvas  = document.getElementById('wb-canvas');
+    const ctx     = canvas.getContext('2d');
+    let drawing   = false;
+    let lastX     = 0;
+    let lastY     = 0;
+    let isErasing = false;
+
+    function resizeCanvas() {
+        canvas.width  = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    canvas.addEventListener('mousedown', (e) => {
+        drawing = true;
+        lastX   = e.offsetX;
+        lastY   = e.offsetY;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!drawing) return;
+        const color = isErasing ? '#ffffff' : document.getElementById('wb-color').value;
+        const size  = document.getElementById('wb-size').value;
+        drawOnCanvas(lastX, lastY, e.offsetX, e.offsetY, color, size, true);
+        lastX = e.offsetX;
+        lastY = e.offsetY;
+    });
+
+    canvas.addEventListener('mouseup',   () => drawing = false);
+    canvas.addEventListener('mouseleave', () => drawing = false);
+
+    function drawOnCanvas(x0, y0, x1, y1, color, size, emit) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.strokeStyle = color;
+        ctx.lineWidth   = size;
+        ctx.lineCap     = 'round';
+        ctx.stroke();
+
+        if (emit) {
+            ws.send(JSON.stringify({ type: 'draw', x0, y0, x1, y1, color, size }));
+        }
+    }
+
+    function setEraser() { isErasing = !isErasing; }
+
+    function clearBoard() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ws.send(JSON.stringify({ type: 'clear_board' }));
+    }
+
+    // ── UI Helpers ─────────────────────────────────────────
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach((b, i) => {
+            b.classList.toggle('active', (i === 0 && tab === 'video') || (i === 1 && tab === 'whiteboard'));
+        });
+        document.getElementById('video-panel').classList.toggle('active', tab === 'video');
+        document.getElementById('whiteboard-panel').classList.toggle('active', tab === 'whiteboard');
+
+        if (tab === 'whiteboard') setTimeout(resizeCanvas, 50);
+    }
+
+    function switchSidebar(panel) {
+        ['chat', 'people', 'files'].forEach(p => {
+            document.getElementById(`${p}-panel`).classList.toggle('active', p === panel);
+        });
+        document.querySelectorAll('.sidebar-tab').forEach((t, i) => {
+            t.classList.toggle('active', ['chat','people','files'][i] === panel);
+        });
+    }
+
+    function showNotification(msg) {
+        const el = document.getElementById('notification');
+        el.textContent = msg;
+        el.style.display = 'block';
+        setTimeout(() => el.style.display = 'none', 3000);
+    }
+
+    // ── Init ───────────────────────────────────────────────
+    startMedia();
+    setTimeout(resizeCanvas, 100);
+</script>
+</body>
+</html>
